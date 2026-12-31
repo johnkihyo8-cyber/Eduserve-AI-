@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'johnkihyo8@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    // Trusted admins marker (server/console managed)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // Validation helpers
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160)) &&
+        (!('schoolName' in data) || data.schoolName == null || (data.schoolName is string && data.schoolName.size() <= 160)) &&
+        data.formLevel is string && data.formLevel in ['Form 1', 'Form 2', 'Form 3', 'Form 4', 'Form 5', 'Form 6', 'Teacher/Admin'] &&
+        data.language is string && data.language in ['SW', 'EN'] &&
+        data.role is string && data.role in ['STUDENT', 'TEACHER', 'OWNER'] &&
+        (!('teacherQualification' in data) || data.teacherQualification == null || (data.teacherQualification is string && data.teacherQualification.size() <= 200)) &&
+        (!('teacherSubjectSpecialty' in data) || data.teacherSubjectSpecialty == null || (data.teacherSubjectSpecialty is string && data.teacherSubjectSpecialty.size() <= 120)) &&
+        (!('teacherVerified' in data) || data.teacherVerified is bool) &&
+        data.subscriptionTier is string && data.subscriptionTier in ['FREE', 'PREMIUM'] &&
+        (!('subscriptionExpiresAtMs' in data) || data.subscriptionExpiresAtMs is number) &&
+        (!('notifNewContent' in data) || data.notifNewContent is bool) &&
+        (!('notifExams' in data) || data.notifExams is bool) &&
+        (!('notifUpdates' in data) || data.notifUpdates is bool) &&
+        (!('notifAccount' in data) || data.notifAccount is bool) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLibraryItem(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+        data.formLevel is string && data.formLevel.size() >= 1 && data.formLevel.size() <= 40 &&
+        data.language is string && data.language in ['SW', 'EN', 'BOTH'] &&
+        data.contentType is string && data.contentType in ['TEXTBOOK', 'NOTES', 'SUMMARY', 'PAST_PAPER', 'VIDEO', 'QA'] &&
+        data.accessTier is string && data.accessTier in ['FREE', 'PREMIUM'] &&
+        data.bodyContent is string && data.bodyContent.size() >= 1 && data.bodyContent.size() <= 12000 &&
+        (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 600)) &&
+        (!('sourceAttribution' in data) || (data.sourceAttribution is string && data.sourceAttribution.size() <= 300)) &&
+        data.authorId is string && data.authorId.size() <= 128 &&
+        (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120)) &&
+        data.status is string && data.status in ['PUBLISHED', 'ARCHIVED'] &&
+        (!('offlineAllowed' in data) || data.offlineAllowed is bool) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubmission(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+        data.formLevel is string && data.formLevel.size() >= 1 && data.formLevel.size() <= 40 &&
+        data.language is string && data.language in ['SW', 'EN', 'BOTH'] &&
+        data.contentType is string && data.contentType in ['TEXTBOOK', 'NOTES', 'SUMMARY', 'PAST_PAPER', 'VIDEO', 'QA'] &&
+        data.requestedTier is string && data.requestedTier in ['FREE', 'PREMIUM', 'DRAFT'] &&
+        (!('approvedTier' in data) || data.approvedTier in ['FREE', 'PREMIUM', 'DRAFT']) &&
+        data.origin is string && data.origin in ['TEACHER', 'AI_SPECIAL', 'BULK_ADMIN'] &&
+        data.authorId is string && data.authorId.size() <= 128 &&
+        (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 120)) &&
+        data.bodyContent is string && data.bodyContent.size() >= 1 && data.bodyContent.size() <= 12000 &&
+        (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 600)) &&
+        (!('sourceAttribution' in data) || (data.sourceAttribution is string && data.sourceAttribution.size() <= 300)) &&
+        data.copyrightConfirmed is bool &&
+        data.status is string && data.status in ['DRAFT', 'PENDING', 'UNDER_REVIEW', 'APPROVED', 'NEEDS_CHANGES', 'REJECTED', 'PUBLISHED'] &&
+        (!('aiReviewSummary' in data) || (data.aiReviewSummary is string && data.aiReviewSummary.size() <= 2000)) &&
+        (!('reviewerNote' in data) || (data.reviewerNote is string && data.reviewerNote.size() <= 1000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidContentRequest(data) {
+      return data.requesterId is string && data.requesterId.size() <= 128 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 160 &&
+        data.formLevel is string && data.formLevel.size() <= 40 &&
+        data.language is string && data.language in ['SW', 'EN'] &&
+        (!('questionContext' in data) || (data.questionContext is string && data.questionContext.size() <= 1000)) &&
+        data.status is string && data.status in ['SUBMITTED', 'PENDING', 'UNDER_RESEARCH', 'UNDER_REVIEW', 'PUBLISHED', 'REJECTED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTopicGap(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 160 &&
+        data.formLevel is string && data.formLevel.size() <= 40 &&
+        data.language is string && data.language in ['SW', 'EN'] &&
+        data.requestCount is number && data.requestCount >= 1 && data.requestCount <= 1000000 &&
+        data.urgency is string && data.urgency in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.status is string && data.status in ['OPEN', 'UNDER_RESEARCH', 'UNDER_REVIEW', 'PUBLISHED', 'DISMISSED'] &&
+        data.visibility == 'PUBLIC' &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExam(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+        data.formLevel is string && data.formLevel.size() <= 40 &&
+        data.language is string && data.language in ['SW', 'EN', 'BOTH'] &&
+        data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.accessTier is string && data.accessTier in ['FREE', 'PREMIUM'] &&
+        data.status is string && data.status in ['PUBLISHED', 'ARCHIVED'] &&
+        data.questionsJson is string && data.questionsJson.size() >= 2 && data.questionsJson.size() <= 30000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 2000 &&
+        data.category is string && data.category in ['EXAM_INFO', 'OFFICIAL_RESULT_LINK', 'EDUCATION_NEWS', 'APP_UPDATE'] &&
+        data.sourceLabel is string && data.sourceLabel.size() <= 160 &&
+        (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 600)) &&
+        (!('targetAudience' in data) || (data.targetAudience is string && data.targetAudience.size() <= 80)) &&
+        data.status is string && data.status in ['PUBLISHED', 'ARCHIVED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFeedback(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.userRole is string && data.userRole in ['STUDENT', 'TEACHER', 'OWNER'] &&
+        data.category is string && data.category in ['FEEDBACK', 'BUG', 'FEATURE_REQUEST', 'CONTENT_CORRECTION', 'COMPLAINT'] &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 4 && data.message.size() <= 2000 &&
+        data.status is string && data.status in ['PENDING', 'INVESTIGATING', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'] &&
+        (!('ownerReply' in data) || (data.ownerReply is string && data.ownerReply.size() <= 1500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 80 &&
+        data.amountTzs is number && data.amountTzs >= 0 && data.amountTzs <= 10000000 &&
+        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 366 &&
+        data.gateway is string && data.gateway in ['SELCOM_SANDBOX', 'PESAPAL_SANDBOX'] &&
+        (!('phoneHint' in data) || (data.phoneHint is string && data.phoneHint.size() <= 40)) &&
+        data.status is string && data.status in ['PENDING_VERIFICATION', 'SANDBOX_CONFIRMED', 'FAILED', 'REFUNDED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicConfig(data) {
+      return data.premiumPriceTzs is number && data.premiumPriceTzs >= 0 && data.premiumPriceTzs <= 1000000 &&
+        data.premiumDurationDays is number && data.premiumDurationDays >= 1 && data.premiumDurationDays <= 366 &&
+        data.aiSpecialEnabled is bool &&
+        data.currentVersion is string && data.currentVersion.size() >= 1 && data.currentVersion.size() <= 40 &&
+        (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 1000)) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminFinanceConfig(data) {
+      return data.primaryAccountLabel is string && data.primaryAccountLabel.size() <= 120 &&
+        data.secondaryAccountLabel is string && data.secondaryAccountLabel.size() <= 120 &&
+        data.primaryPercent is number && data.primaryPercent >= 0 && data.primaryPercent <= 100 &&
+        data.secondaryPercent is number && data.secondaryPercent >= 0 && data.secondaryPercent <= 100 &&
+        (data.primaryPercent + data.secondaryPercent == 100) &&
+        data.gatewayMode is string && data.gatewayMode.size() <= 80 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidImprovementIdea(data) {
+      return data.prompt is string && data.prompt.size() >= 4 && data.prompt.size() <= 2000 &&
+        (!('aiPlanSummary' in data) || (data.aiPlanSummary is string && data.aiPlanSummary.size() <= 6000)) &&
+        (!('targetVersion' in data) || (data.targetVersion is string && data.targetVersion.size() <= 40)) &&
+        data.status is string && data.status in ['PROPOSED', 'PLANNED', 'APPROVED', 'RELEASED', 'ROLLED_BACK'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() <= 128 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+        data.detail is string && data.detail.size() <= 1000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTutorMessage(data) {
+      return data.sender is string && data.sender in ['USER', 'AI'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+        (!('subject' in data) || (data.subject is string && data.subject.size() <= 80)) &&
+        (!('topic' in data) || (data.topic is string && data.topic.size() <= 120)) &&
+        data.sourceType is string && data.sourceType in ['VERIFIED_LIBRARY', 'AI_EXPLANATION', 'USER'] &&
+        (!('missingContentSuggested' in data) || data.missingContentSuggested is bool) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.examId is string && data.examId.size() <= 128 &&
+        data.examTitle is string && data.examTitle.size() <= 200 &&
+        data.subject is string && data.subject.size() <= 80 &&
+        data.score is number && data.score >= 0 && data.score <= 1000 &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 1000 &&
+        (!('weakTopics' in data) || (data.weakTopics is string && data.weakTopics.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProgress(data) {
+      return data.itemId is string && data.itemId.size() <= 128 &&
+        data.title is string && data.title.size() <= 200 &&
+        data.subject is string && data.subject.size() <= 80 &&
+        data.topic is string && data.topic.size() <= 120 &&
+        data.completed is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.seen is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // /users/{userId} — strictly isolated PII
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'fullName', 'formLevel', 'language', 'role', 'subscriptionTier', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'schoolName', 'formLevel', 'language', 'role', 'teacherQualification', 'teacherSubjectSpecialty', 'teacherVerified', 'subscriptionTier', 'subscriptionExpiresAtMs', 'notifNewContent', 'notifExams', 'notifUpdates', 'notifAccount', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        (
+          (incoming().role in ['STUDENT', 'TEACHER'] && incoming().subscriptionTier == 'FREE' && (!('teacherVerified' in incoming()) || incoming().teacherVerified == false)) ||
+          isAdmin()
+        );
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().subscriptionTier == existing().subscriptionTier &&
+            (!('teacherVerified' in incoming()) || ('teacherVerified' in existing() && incoming().teacherVerified == existing().teacherVerified)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'schoolName', 'formLevel', 'language', 'teacherQualification', 'teacherSubjectSpecialty', 'notifNewContent', 'notifExams', 'notifUpdates', 'notifAccount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /tutor_messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(messageId) && isOwner(userId) &&
+          incoming().keys().hasAll(['sender', 'text', 'sourceType', 'createdAt']) &&
+          incoming().keys().hasOnly(['sender', 'text', 'subject', 'topic', 'sourceType', 'missingContentSuggested', 'createdAt']) &&
+          isValidTutorMessage(incoming());
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      match /exam_attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(attemptId) && isOwner(userId) &&
+          incoming().keys().hasAll(['examId', 'examTitle', 'subject', 'score', 'totalQuestions', 'createdAt']) &&
+          incoming().keys().hasOnly(['examId', 'examTitle', 'subject', 'score', 'totalQuestions', 'weakTopics', 'createdAt']) &&
+          isValidExamAttempt(incoming());
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(attemptId) && isAdmin();
+      }
+
+      match /progress/{progressId} {
+        allow get: if isValidId(userId) && isValidId(progressId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create, update: if isValidId(userId) && isValidId(progressId) && isOwner(userId) &&
+          incoming().keys().hasAll(['itemId', 'title', 'subject', 'topic', 'completed', 'updatedAt']) &&
+          incoming().keys().hasOnly(['itemId', 'title', 'subject', 'topic', 'completed', 'updatedAt']) &&
+          isValidProgress(incoming());
+        allow delete: if isValidId(userId) && isValidId(progressId) && isOwner(userId);
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notifId) && (isOwner(userId) || isAdmin()) &&
+          incoming().keys().hasAll(['title', 'body', 'category', 'seen', 'createdAt']) &&
+          incoming().keys().hasOnly(['title', 'body', 'category', 'seen', 'createdAt']) &&
+          isValidNotification(incoming());
+        allow update: if isValidId(userId) && isValidId(notifId) && isOwner(userId) &&
+          isValidNotification(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['seen']);
+        allow delete: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+      }
+    }
+
+    // /library_items/{itemId}
+    match /library_items/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (existing().status == 'PUBLISHED' || isAdmin());
+      allow list: if isSignedIn() && existing().status == 'PUBLISHED';
+      allow create: if isValidId(itemId) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'subject', 'topic', 'formLevel', 'language', 'contentType', 'accessTier', 'bodyContent', 'authorId', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'description', 'subject', 'topic', 'formLevel', 'language', 'contentType', 'accessTier', 'bodyContent', 'mediaUrl', 'sourceAttribution', 'authorId', 'authorName', 'status', 'offlineAllowed', 'createdAt', 'updatedAt']) &&
+        isValidLibraryItem(incoming());
+      allow update: if isValidId(itemId) && isAdmin() && isValidLibraryItem(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // /content_submissions/{submissionId} — Entrance Door
+    match /content_submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isSignedIn() && (existing().authorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().authorId == request.auth.uid || isAdmin());
+      allow create: if isValidId(submissionId) && isSignedIn() &&
+        incoming().authorId == request.auth.uid &&
+        incoming().keys().hasAll(['title', 'subject', 'topic', 'formLevel', 'language', 'contentType', 'requestedTier', 'origin', 'authorId', 'bodyContent', 'copyrightConfirmed', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'description', 'subject', 'topic', 'formLevel', 'language', 'contentType', 'requestedTier', 'approvedTier', 'origin', 'authorId', 'authorName', 'bodyContent', 'mediaUrl', 'sourceAttribution', 'copyrightConfirmed', 'status', 'aiReviewSummary', 'reviewerNote', 'createdAt', 'updatedAt']) &&
+        isValidSubmission(incoming()) &&
+        (isAdmin() || (incoming().origin == 'TEACHER' && incoming().status in ['DRAFT', 'PENDING']));
+      allow update: if isValidId(submissionId) && isValidSubmission(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (existing().authorId == request.auth.uid &&
+            existing().status in ['DRAFT', 'NEEDS_CHANGES'] &&
+            incoming().status in ['DRAFT', 'PENDING'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'subject', 'topic', 'formLevel', 'language', 'contentType', 'requestedTier', 'bodyContent', 'mediaUrl', 'sourceAttribution', 'copyrightConfirmed', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(submissionId) && (isAdmin() || (existing().authorId == request.auth.uid && existing().status == 'DRAFT'));
+    }
+
+    // /content_requests/{requestId} — Student missing-content requests (no cross-student PII leaks)
+    match /content_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().requesterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().requesterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) && isSignedIn() &&
+        incoming().requesterId == request.auth.uid &&
+        incoming().status == 'SUBMITTED' &&
+        incoming().keys().hasAll(['requesterId', 'subject', 'topic', 'formLevel', 'language', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['requesterId', 'subject', 'topic', 'formLevel', 'language', 'questionContext', 'status', 'createdAt', 'updatedAt']) &&
+        isValidContentRequest(incoming());
+      allow update: if isValidId(requestId) && isAdmin() && isValidContentRequest(incoming()) &&
+        incoming().requesterId == existing().requesterId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // /topic_gaps/{gapId} — Anonymized topic gap aggregation
+    match /topic_gaps/{gapId} {
+      allow get: if isValidId(gapId) && isSignedIn() && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow create: if isValidId(gapId) && isSignedIn() &&
+        incoming().visibility == 'PUBLIC' &&
+        incoming().keys().hasAll(['subject', 'topic', 'formLevel', 'language', 'requestCount', 'urgency', 'status', 'visibility', 'updatedAt']) &&
+        incoming().keys().hasOnly(['subject', 'topic', 'formLevel', 'language', 'requestCount', 'urgency', 'status', 'visibility', 'updatedAt']) &&
+        isValidTopicGap(incoming()) &&
+        (isAdmin() || (incoming().requestCount == 1 && incoming().status == 'OPEN'));
+      allow update: if isValidId(gapId) && isValidTopicGap(incoming()) &&
+        (
+          isAdmin() ||
+          (isSignedIn() &&
+            incoming().requestCount == existing().requestCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['requestCount', 'urgency', 'updatedAt']))
+        );
+      allow delete: if isValidId(gapId) && isAdmin();
+    }
+
+    // /exams/{examId}
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && isSignedIn() && (existing().status == 'PUBLISHED' || isAdmin());
+      allow list: if isSignedIn() && existing().status == 'PUBLISHED';
+      allow create: if isValidId(examId) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'subject', 'formLevel', 'language', 'durationMinutes', 'accessTier', 'status', 'questionsJson', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['title', 'subject', 'formLevel', 'language', 'durationMinutes', 'accessTier', 'status', 'questionsJson', 'createdAt', 'updatedAt']) &&
+        isValidExam(incoming());
+      allow update: if isValidId(examId) && isAdmin() && isValidExam(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(examId) && isAdmin();
+    }
+
+    // /announcements/{announcementId}
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().status == 'PUBLISHED' || isAdmin());
+      allow list: if isSignedIn() && existing().status == 'PUBLISHED';
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        incoming().keys().hasAll(['title', 'summary', 'category', 'sourceLabel', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['title', 'summary', 'category', 'sourceLabel', 'externalUrl', 'targetAudience', 'status', 'createdAt']) &&
+        isValidAnnouncement(incoming());
+      allow update: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // /feedback/{feedbackId}
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(feedbackId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['userId', 'userRole', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userRole', 'category', 'subject', 'message', 'status', 'ownerReply', 'createdAt', 'updatedAt']) &&
+        isValidFeedback(incoming());
+      allow update: if isValidId(feedbackId) && isAdmin() && isValidFeedback(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    // /payment_records/{paymentId} — server/admin confirms payment, NEVER client self-confirm
+    match /payment_records/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING_VERIFICATION' &&
+        incoming().keys().hasAll(['userId', 'referenceCode', 'amountTzs', 'durationDays', 'gateway', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'referenceCode', 'amountTzs', 'durationDays', 'gateway', 'phoneHint', 'status', 'createdAt', 'updatedAt']) &&
+        isValidPaymentRecord(incoming());
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPaymentRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // /app_config/{configId}
+    match /app_config/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(configId) && isAdmin() &&
+        incoming().keys().hasAll(['premiumPriceTzs', 'premiumDurationDays', 'aiSpecialEnabled', 'currentVersion', 'updatedAt']) &&
+        incoming().keys().hasOnly(['premiumPriceTzs', 'premiumDurationDays', 'aiSpecialEnabled', 'currentVersion', 'releaseNotes', 'updatedAt']) &&
+        isValidPublicConfig(incoming());
+      allow delete: if false;
+    }
+
+    // /admin_settings/{configId} — Owner-only payout settings
+    match /admin_settings/{configId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(configId) && isAdmin() &&
+        incoming().keys().hasAll(['primaryAccountLabel', 'secondaryAccountLabel', 'primaryPercent', 'secondaryPercent', 'gatewayMode', 'updatedAt']) &&
+        incoming().keys().hasOnly(['primaryAccountLabel', 'secondaryAccountLabel', 'primaryPercent', 'secondaryPercent', 'gatewayMode', 'updatedAt']) &&
+        isValidAdminFinanceConfig(incoming());
+      allow delete: if false;
+    }
+
+    // /improvement_requests/{ideaId} — Owner-only Innovation & Improvement Lab
+    match /improvement_requests/{ideaId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(ideaId) && isAdmin() &&
+        incoming().keys().hasAll(['prompt', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['prompt', 'aiPlanSummary', 'targetVersion', 'status', 'createdAt', 'updatedAt']) &&
+        isValidImprovementIdea(incoming());
+      allow update: if isValidId(ideaId) && isAdmin() && isValidImprovementIdea(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(ideaId) && isAdmin();
+    }
+
+    // /audit_logs/{logId} — Owner-only immutable audit trail
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().keys().hasAll(['actorUid', 'action', 'detail', 'createdAt']) &&
+        incoming().keys().hasOnly(['actorUid', 'action', 'detail', 'createdAt']) &&
+        isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

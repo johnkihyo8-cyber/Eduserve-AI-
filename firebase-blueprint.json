@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with role, school, form level, language preference, and subscription metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "formLevel": { "type": "string", "enum": ["Form 1", "Form 2", "Form 3", "Form 4", "Form 5", "Form 6", "Teacher/Admin"] },
+        "language": { "type": "string", "enum": ["SW", "EN"] },
+        "role": { "type": "string", "enum": ["STUDENT", "TEACHER", "OWNER"] },
+        "teacherQualification": { "type": "string" },
+        "teacherSubjectSpecialty": { "type": "string" },
+        "teacherVerified": { "type": "boolean" },
+        "subscriptionTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "subscriptionExpiresAtMs": { "type": "number" },
+        "notifNewContent": { "type": "boolean" },
+        "notifExams": { "type": "boolean" },
+        "notifUpdates": { "type": "boolean" },
+        "notifAccount": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "formLevel", "language", "role", "subscriptionTier", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Published educational resource (book, notes, summary, past paper, video metadata, Q&A).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "formLevel": { "type": "string" },
+        "language": { "type": "string", "enum": ["SW", "EN", "BOTH"] },
+        "contentType": { "type": "string", "enum": ["TEXTBOOK", "NOTES", "SUMMARY", "PAST_PAPER", "VIDEO", "QA"] },
+        "accessTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "bodyContent": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "sourceAttribution": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "status": { "type": "string", "enum": ["PUBLISHED", "ARCHIVED"] },
+        "offlineAllowed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "topic", "formLevel", "language", "contentType", "accessTier", "bodyContent", "authorId", "status", "createdAt", "updatedAt"]
+    },
+    "ContentSubmission": {
+      "title": "ContentSubmission",
+      "description": "Teacher or AI Special draft undergoing Entrance Door content review.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "formLevel": { "type": "string" },
+        "language": { "type": "string", "enum": ["SW", "EN", "BOTH"] },
+        "contentType": { "type": "string", "enum": ["TEXTBOOK", "NOTES", "SUMMARY", "PAST_PAPER", "VIDEO", "QA"] },
+        "requestedTier": { "type": "string", "enum": ["FREE", "PREMIUM", "DRAFT"] },
+        "approvedTier": { "type": "string", "enum": ["FREE", "PREMIUM", "DRAFT"] },
+        "origin": { "type": "string", "enum": ["TEACHER", "AI_SPECIAL", "BULK_ADMIN"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "bodyContent": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "sourceAttribution": { "type": "string" },
+        "copyrightConfirmed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["DRAFT", "PENDING", "UNDER_REVIEW", "APPROVED", "NEEDS_CHANGES", "REJECTED", "PUBLISHED"] },
+        "aiReviewSummary": { "type": "string" },
+        "reviewerNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "topic", "formLevel", "language", "contentType", "requestedTier", "origin", "authorId", "bodyContent", "copyrightConfirmed", "status", "createdAt", "updatedAt"]
+    },
+    "ContentRequest": {
+      "title": "ContentRequest",
+      "description": "Student missing-content request feeding AI Uchambuzi (no PII visible to other students).",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "formLevel": { "type": "string" },
+        "language": { "type": "string" },
+        "questionContext": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "PENDING", "UNDER_RESEARCH", "UNDER_REVIEW", "PUBLISHED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "subject", "topic", "formLevel", "language", "status", "createdAt", "updatedAt"]
+    },
+    "TopicGap": {
+      "title": "TopicGap",
+      "description": "Anonymized aggregated topic demand metrics for AI Uchambuzi and Owner review.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "formLevel": { "type": "string" },
+        "language": { "type": "string" },
+        "requestCount": { "type": "number" },
+        "urgency": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "status": { "type": "string", "enum": ["OPEN", "UNDER_RESEARCH", "UNDER_REVIEW", "PUBLISHED", "DISMISSED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "topic", "formLevel", "language", "requestCount", "urgency", "status", "visibility", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Published practice exam with MCQ and short-answer questions.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "formLevel": { "type": "string" },
+        "language": { "type": "string" },
+        "durationMinutes": { "type": "number" },
+        "accessTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "status": { "type": "string", "enum": ["PUBLISHED", "ARCHIVED"] },
+        "questionsJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "formLevel", "language", "durationMinutes", "accessTier", "status", "questionsJson", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Educational news, exam dates, and verified official result links.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "category": { "type": "string", "enum": ["EXAM_INFO", "OFFICIAL_RESULT_LINK", "EDUCATION_NEWS", "APP_UPDATE"] },
+        "sourceLabel": { "type": "string" },
+        "externalUrl": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "status": { "type": "string", "enum": ["PUBLISHED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "category", "sourceLabel", "status", "createdAt"]
+    },
+    "FeedbackItem": {
+      "title": "FeedbackItem",
+      "description": "Student/teacher feedback, bugs, feature ideas, and content corrections.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userRole": { "type": "string" },
+        "category": { "type": "string", "enum": ["FEEDBACK", "BUG", "FEATURE_REQUEST", "CONTENT_CORRECTION", "COMPLAINT"] },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "INVESTIGATING", "IN_PROGRESS", "RESOLVED", "REJECTED"] },
+        "ownerReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userRole", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Sandbox subscription payment reference record pending server-side gateway verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "amountTzs": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "gateway": { "type": "string", "enum": ["SELCOM_SANDBOX", "PESAPAL_SANDBOX"] },
+        "phoneHint": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "SANDBOX_CONFIRMED", "FAILED", "REFUNDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "referenceCode", "amountTzs", "durationDays", "gateway", "status", "createdAt", "updatedAt"]
+    },
+    "PublicAppConfig": {
+      "title": "PublicAppConfig",
+      "description": "Public platform settings readable by signed-in users, editable only by Owner.",
+      "type": "object",
+      "properties": {
+        "premiumPriceTzs": { "type": "number" },
+        "premiumDurationDays": { "type": "number" },
+        "aiSpecialEnabled": { "type": "boolean" },
+        "currentVersion": { "type": "string" },
+        "releaseNotes": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["premiumPriceTzs", "premiumDurationDays", "aiSpecialEnabled", "currentVersion", "updatedAt"]
+    },
+    "AdminFinanceConfig": {
+      "title": "AdminFinanceConfig",
+      "description": "Owner-only business payout allocation settings.",
+      "type": "object",
+      "properties": {
+        "primaryAccountLabel": { "type": "string" },
+        "secondaryAccountLabel": { "type": "string" },
+        "primaryPercent": { "type": "number" },
+        "secondaryPercent": { "type": "number" },
+        "gatewayMode": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["primaryAccountLabel", "secondaryAccountLabel", "primaryPercent", "secondaryPercent", "gatewayMode", "updatedAt"]
+    },
+    "ImprovementIdea": {
+      "title": "ImprovementIdea",
+      "description": "Owner-only Innovation and Improvement Lab item with AI-generated implementation plan.",
+      "type": "object",
+      "properties": {
+        "prompt": { "type": "string" },
+        "aiPlanSummary": { "type": "string" },
+        "targetVersion": { "type": "string" },
+        "status": { "type": "string", "enum": ["PROPOSED", "PLANNED", "APPROVED", "RELEASED", "ROLLED_BACK"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prompt", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Owner-only audit log for sensitive admin mutations.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "detail", "createdAt"]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "User-scoped AI Tutor conversation message.",
+      "type": "object",
+      "properties": {
+        "sender": { "type": "string", "enum": ["USER", "AI"] },
+        "text": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["VERIFIED_LIBRARY", "AI_EXPLANATION", "USER"] },
+        "missingContentSuggested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sender", "text", "sourceType", "createdAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "User-scoped completed exam attempt.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "examTitle": { "type": "string" },
+        "subject": { "type": "string" },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "weakTopics": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "examTitle", "subject", "score", "totalQuestions", "createdAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "User-scoped topic/lesson progress entry.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "title", "subject", "topic", "completed", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User-scoped notification record.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "seen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "seen", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles isolated to owner and admin." },
+    "/users/{userId}/tutor_messages/{messageId}": { "schema": { "$ref": "#/entities/TutorMessage" }, "description": "AI Tutor conversation history." },
+    "/users/{userId}/exam_attempts/{attemptId}": { "schema": { "$ref": "#/entities/ExamAttempt" }, "description": "Student exam attempts." },
+    "/users/{userId}/progress/{progressId}": { "schema": { "$ref": "#/entities/LearningProgress" }, "description": "Student lesson completion progress." },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Student notifications." },
+    "/library_items/{itemId}": { "schema": { "$ref": "#/entities/LibraryItem" }, "description": "Published digital library catalog." },
+    "/content_submissions/{submissionId}": { "schema": { "$ref": "#/entities/ContentSubmission" }, "description": "Entrance Door review queue." },
+    "/content_requests/{requestId}": { "schema": { "$ref": "#/entities/ContentRequest" }, "description": "Missing content requests." },
+    "/topic_gaps/{gapId}": { "schema": { "$ref": "#/entities/TopicGap" }, "description": "Anonymized topic gap aggregation." },
+    "/exams/{examId}": { "schema": { "$ref": "#/entities/Exam" }, "description": "Published practice exams." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Official exam news and announcements." },
+    "/feedback/{feedbackId}": { "schema": { "$ref": "#/entities/FeedbackItem" }, "description": "Feedback and improvement requests." },
+    "/payment_records/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Sandbox payment records." },
+    "/app_config/{configId}": { "schema": { "$ref": "#/entities/PublicAppConfig" }, "description": "Public platform configuration." },
+    "/admin_settings/{configId}": { "schema": { "$ref": "#/entities/AdminFinanceConfig" }, "description": "Owner-only payout configuration." },
+    "/improvement_requests/{ideaId}": { "schema": { "$ref": "#/entities/ImprovementIdea" }, "description": "Owner-only Innovation Lab proposals." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Owner-only audit log entries." }
+  }
+}
